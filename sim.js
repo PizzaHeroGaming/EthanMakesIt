@@ -1,247 +1,148 @@
-// Throwaway simulator: model an "optimal-ish" player progressing from $0 to first Go Viral.
-// Buys: every upgrade ASAP, every manager ASAP, auto-cook when available, levels via Max-buy
-// of the highest-$/s action whenever a buy is affordable. Serves every stall customer.
-// Runs at 1-second discrete ticks. Time-to-viral assumes 100K subs.
+// Balance simulator. Runs the REAL game logic (src/lib/*) headless with a scripted player,
+// so tuning numbers here means tuning the actual game.
+//
+//   node sim.js            # 1 run, active player
+//   node sim.js 5          # 5 consecutive runs (prestiging between them)
+//   node sim.js 3 idle     # lazier player: re-clicks manual actions every 20s, skips deals/stall
 
-import { ACTIONS, UPGRADES_DEF, MILESTONES_DEF, COOK_IDS, MAX_MEAL_STOCK,
-  applyMilestoneRewards, actionLevelMultiplier, actionLevelCost, maxAffordableLevels,
-  LEVEL_COST_GROWTH } from './src/lib/data.js';
+globalThis.$state = (x) => x;
+globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
 
-const G = {
-  money: 0, subs: 0, views: 0, level: 1, xp: 0, xpNeeded: 220, hype: 0, prestiges: 0,
-  totalCooks: 0, totalFilmed: 0, totalEdits: 0, totalMealsServed: 0,
-  mealStock: 0, mealQueue: [], mealsSpoiled: 0, tick: 0,
-  mx: { xp: 1, sub: 1, view: 1, speed: 1, money: 1 },
-  ownedUpgrades: [], doneMilestones: [], managers: [],
-  prestigeUpgrades: {}, cloutPoints: 0, totalCloutEarned: 0,
-  activeCookId: null, stallWasUnlocked: false,
-  actionTimers: {}, actionLevels: {},
-};
+const { gs } = await import('./src/lib/state.svelte.js');
+const D = await import('./src/lib/data.js');
+const A = await import('./src/lib/actions.js');
+const P = await import('./src/lib/prestige.js');
+const S = await import('./src/lib/skills.js');
+const C = await import('./src/lib/channel.js');
+const { advance } = await import('./src/lib/engine.js');
+const { fmt, fmtMoney } = await import('./src/lib/helpers.js');
 
-let stallTotalEarned = 0;
+const RUNS = Number(process.argv[2] || 1);
+const IDLE = process.argv[3] === 'idle';
+const CLICK_GAP = IDLE ? 20 : 2; // seconds between player re-clicks of manual actions
+const MAX_RUN_SECS = 6 * 3600;
 
-function isActionUnlocked(a) {
-  const u = a.unlockAt;
-  if (u.level && G.level < u.level) return false;
-  if (u.subs && G.subs < u.subs) return false;
-  if (u.totalCooks && G.totalCooks < u.totalCooks) return false;
-  if (u.totalFilmed && G.totalFilmed < u.totalFilmed) return false;
-  if (u.totalEdits && G.totalEdits < u.totalEdits) return false;
-  return true;
-}
-function isUpgradeUnlocked(u) {
-  const r = u.unlockAt;
-  if (r.level && G.level < r.level) return false;
-  if (r.subs && G.subs < r.subs) return false;
-  if (r.totalEdits && G.totalEdits < r.totalEdits) return false;
-  if (r.totalFilmed && G.totalFilmed < r.totalFilmed) return false;
-  return true;
-}
-function getActionDuration(a) { return Math.max(0.5, a.baseTime / 1000 / G.mx.speed); }
-function getActionLevel(id) { return G.actionLevels[id] || 1; }
-function getActionMultiplier(id) { return actionLevelMultiplier(getActionLevel(id)); }
-function stallUnlocked() { return G.totalCooks >= 10; }
-function getMealPrice() {
-  const base = 2 + G.level * 1.8;
-  return base * (1 + (G.hype / 100) * 0.6) * G.mx.money;
-}
+gs.silent = true;
+const tfmt = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h${String(m).padStart(2, '0')}m` : `${m}m${String(Math.floor(s % 60)).padStart(2, '0')}s`; };
 
-function collectReward(action) {
-  if (action.id.startsWith('cook_')) {
-    G.totalCooks++;
-    const stockYield = { cook_eggs: 1, cook_pasta: 2, cook_stirfry: 2, cook_sushi: 3, cook_wellington: 1, cook_ramen: 2 };
-    const addCount = stockYield[action.id] || 1;
-    if (G.mealQueue.length < MAX_MEAL_STOCK) {
-      const canAdd = Math.min(addCount, MAX_MEAL_STOCK - G.mealQueue.length);
-      for (let i = 0; i < canAdd; i++) G.mealQueue.push({ addedAt: stallUnlocked() ? G.tick : null });
-      G.mealStock = G.mealQueue.length;
+const SKILL_ORDER = ['sk_plating', 'sk_adsense', 'sk_steady', 'sk_jumpcut', 'sk_knife', 'sk_taste', 'sk_story', 'sk_longtail', 'sk_negotiate',
+  'sk_clickbait', 'sk_signature', 'sk_hustle', 'sk_luck', 'sk_burner', 'sk_mogul', 'sk_haggle', 'sk_batch', 'sk_stall'];
+
+function player(t, lastClick) {
+  const G = gs.G;
+  // Upgrades: cheapest affordable first.
+  D.UPGRADES_DEF.filter((u) => !G.ownedUpgrades.includes(u.id) && A.isUpgradeUnlocked(u)).sort((a, b) => a.cost - b.cost)
+    .forEach((u) => { if (G.money >= u.cost) A.buyUpgrade(u.id); });
+  // Staff
+  D.ACTIONS.filter((a) => a.managerCost && !D.COOK_IDS.includes(a.id) && !G.managers.includes(a.id) && A.isActionUnlocked(a))
+    .sort((a, b) => a.managerCost - b.managerCost)
+    .forEach((a) => { if (G.money >= A.getManagerCost(a) * 1.0) A.buyManager(a.id); });
+  // Auto-cooks: highest-dish recipes (prefer trending) in the available slots.
+  const cooks = D.ACTIONS.filter((a) => a.cat === 'cook' && A.isActionUnlocked(a)).sort((a, b) => b.dish - a.dish);
+  if (G.trend && !process.env.NOTREND) { const i = cooks.findIndex((a) => a.id === G.trend.dish); if (i > 0) cooks.unshift(cooks.splice(i, 1)[0]); }
+  const want = cooks.slice(0, G.cookSlots).map((a) => a.id);
+  if (G.cookSlots > 0 && want.join() !== G.activeCooks.join()) {
+    [...G.activeCooks].forEach((id) => { if (!want.includes(id)) A.setActiveCook(id); });
+    want.forEach((id) => { if (!G.activeCooks.includes(id)) A.setActiveCook(id); });
+  }
+  // Manual clicking of everything not automated.
+  if (t - lastClick.t >= CLICK_GAP) {
+    lastClick.t = t;
+    for (const a of D.ACTIONS) {
+      if (!A.isActionUnlocked(a) || A.isLooping(a.id)) continue;
+      if (a.cat === 'cook' && G.cookSlots > 0 && G.activeCooks.length >= G.cookSlots) continue;
+      // With no auto-cook yet, cook the trending/best dish by hand.
+      if (a.cat === 'cook' && G.cookSlots === 0 && a.id !== (want[0] || cooks[0]?.id)) continue;
+      A.clickAction(a.id);
     }
   }
-  if (action.id === 'film_clip') G.totalFilmed++;
-  if (action.id === 'edit_video' || action.id === 'thumbnail') G.totalEdits++;
-
-  const pre = { money: G.money, subs: G.subs, views: G.views, xp: G.xp, hype: G.hype };
-  action.reward(G);
-  const mult = getActionMultiplier(action.id);
-  G.money = pre.money + (G.money - pre.money) * G.mx.money * mult;
-  G.subs = pre.subs + (G.subs - pre.subs) * mult;
-  G.views = pre.views + (G.views - pre.views) * mult;
-  G.hype = Math.min(100, pre.hype + (G.hype - pre.hype) * mult);
-
-  while (G.xp >= G.xpNeeded) {
-    G.xp -= G.xpNeeded;
-    G.level++;
-    G.xpNeeded = Math.floor(G.xpNeeded * 1.7);
+  // Skills
+  for (const id of SKILL_ORDER) { const s = D.SKILLS.find((x) => x.id === id); while (S.canLearn(s)) S.learnSkill(id, A.reapplyUpgrades); }
+  // Levels: spend up to 60% of cash on the action with best (reward/cost), max-buy style.
+  const budget = G.money * 0.6;
+  let best = null, bestScore = 0;
+  for (const a of D.ACTIONS) {
+    if (!A.isActionUnlocked(a) || !a.baseLevelCost) continue;
+    const cost = A.getBuyCost(a, 1);
+    if (cost > budget) continue;
+    const pr = A.previewReward(a) || {};
+    const val = (pr.money || 0) + (pr.subs || 0) * 0.5 + (a.publish ? 5 : 0) + (a.cat === 'cook' ? 2 : 0);
+    const score = (val / (A.getActionDuration(a) / 1000)) / cost;
+    if (score > bestScore) { bestScore = score; best = a; }
   }
+  if (best && !process.env.NOLEVELS) A.buyActionLevels(best, 'max');
+  // Staff training when it's cheap relative to cash.
+  for (const id of G.managers) { const a = D.ACTIONS.find((x) => x.id === id); if (A.trainCost(a) < G.money * 0.1) A.trainStaff(id); }
+  // Deals + stall (active only)
+  if (!IDLE && !process.env.NODEALS && !G.activeDeal && G.deals.length) {
+    const ok = G.deals.find((d) => d.type !== 'serve') || G.deals[0];
+    C.acceptDeal(ok.id);
+  }
+}
 
-  MILESTONES_DEF.forEach((m) => {
-    if (!G.doneMilestones.includes(m.id) && m.check(G)) {
-      G.doneMilestones.push(m.id);
-      applyMilestoneRewards(G, m.id);
+function serveStall(t) {
+  const G = gs.G;
+  if (IDLE || !G.mealQueue.length) return;
+  if (Math.floor(t) % 4 !== 0) return;
+  G.mealQueue.shift(); G.mealStock = G.mealQueue.length; G.totalMealsServed++;
+  // price formula mirrors stall.js
+  const dish = G.lastDish ? D.DISH[G.lastDish].dish : 1;
+  G.money += (2 + G.level * 1.8 + dish * 2) * (1 + G.hype / 100 * 0.6) * G.mx.money * G.mx.stall;
+  C.dealEvent('serve');
+}
+
+for (let run = 1; run <= RUNS; run++) {
+  const marks = {}; const mark = (k) => { if (!(k in marks)) marks[k] = gs.G.runTime; };
+  const lastClick = { t: -99 };
+  A.reapplyUpgrades();
+  let t = 0;
+  const thr = P.getViralThreshold();
+  while (t < MAX_RUN_SECS) {
+    player(t, lastClick);
+    advance(1, 0.5);
+    serveStall(t);
+    t += 1;
+    const G = gs.G;
+    for (const s of [1e3, 1e4, 1e5, 1e6]) if (G.subs >= s) mark('subs ' + fmt(s));
+    for (const l of [5, 10, 15, 20, 25]) if (G.level >= l) mark('L' + l);
+    if (G.cookSlots > 0) mark('autocook');
+    if (process.env.TL && t % Number(process.env.TL) === 0) {
+      const q = G.videos.length ? G.videos.slice(0, 5).reduce((a, v) => a + v.q, 0) / Math.min(5, G.videos.length) : 0;
+      console.log(`  t=${tfmt(t)} L${G.level} subs ${fmt(G.subs)} $${fmt(G.money)} vids ${G.videosPublished} q~${fmt(q)} lib ${fmt(G.libRate.views)}v/s ${fmt(G.libRate.subs)}s/s act$ ${fmt(G.incomeRate)}/s | mx q${G.mx.quality.toFixed(1)} v${G.mx.view.toFixed(1)} s${G.mx.sub.toFixed(1)} m${G.mx.money.toFixed(1)} spd${G.mx.speed.toFixed(1)} rpm${G.mx.rpm.toFixed(1)} | ups ${G.ownedUpgrades.length}`);
     }
-  });
-}
-
-function startAction(id) {
-  if (!G.actionTimers[id]) G.actionTimers[id] = { progress: 0, running: false };
-  G.actionTimers[id].running = true;
-}
-
-// AI: pick the "best" unlocked money-earning action to level up via max-buy.
-// Score = action's potential money payout next level / cost ratio. Coarse but fine.
-function tryBuyLevels() {
-  const candidates = ACTIONS.filter((a) => isActionUnlocked(a) && a.baseLevelCost);
-  let bestQty = 0;
-  let bestAction = null;
-  for (const a of candidates) {
-    const lvl = getActionLevel(a.id);
-    const qty = maxAffordableLevels(a.baseLevelCost, lvl, G.money);
-    if (qty <= 0) continue;
-    // Estimate value: prefer leveling money-earning actions, but level cooks if stall is open.
-    const isMoneyAction = ['edit_video', 'sponsorship', 'merch', 'viral_video', 'thumbnail', 'collab', 'promote'].includes(a.id);
-    const isCookForStall = COOK_IDS.includes(a.id) && stallUnlocked();
-    if (!isMoneyAction && !isCookForStall && a.id !== 'film_clip' && a.id !== 'cook_eggs') continue;
-    if (qty > bestQty) { bestQty = qty; bestAction = a; }
-  }
-  if (bestAction) {
-    const cost = actionLevelCost(bestAction.baseLevelCost, getActionLevel(bestAction.id), bestQty);
-    G.money -= cost;
-    G.actionLevels[bestAction.id] = getActionLevel(bestAction.id) + bestQty;
-  }
-}
-
-function tryBuyUpgrades() {
-  for (const u of UPGRADES_DEF) {
-    if (G.ownedUpgrades.includes(u.id)) continue;
-    if (!isUpgradeUnlocked(u)) continue;
-    if (G.money < u.cost) continue;
-    G.money -= u.cost;
-    G.ownedUpgrades.push(u.id);
-    u.effect(G);
-  }
-}
-
-function tryHireManagers() {
-  for (const a of ACTIONS) {
-    if (!a.managerCost) continue;
-    if (COOK_IDS.includes(a.id)) continue;
-    if (G.managers.includes(a.id)) continue;
-    if (!isActionUnlocked(a)) continue;
-    if (G.money < a.managerCost) continue;
-    G.money -= a.managerCost;
-    G.managers.push(a.id);
-    startAction(a.id);
-  }
-}
-
-function tryAutoCook() {
-  if (!G.ownedUpgrades.includes('ug_autocook')) return;
-  if (G.activeCookId) return;
-  // Pick highest tier cook unlocked
-  for (const id of [...COOK_IDS].reverse()) {
-    const a = ACTIONS.find((x) => x.id === id);
-    if (isActionUnlocked(a)) { G.activeCookId = id; startAction(id); return; }
-  }
-}
-
-function startUnlockedActions() {
-  // Start anything that has a manager or is set as active cook.
-  for (const a of ACTIONS) {
-    if (!isActionUnlocked(a)) continue;
-    const id = a.id;
-    if (!G.actionTimers[id]) G.actionTimers[id] = { progress: 0, running: false };
-    const isCook = COOK_IDS.includes(id);
-    const shouldRun = isCook ? G.activeCookId === id : G.managers.includes(id);
-    // Without manager, simulate the player clicking once: they keep it running by re-clicking.
-    // For sim purposes, assume player has hands and clicks every action that's unlocked.
-    if (shouldRun || !G.actionTimers[id].running) {
-      G.actionTimers[id].running = true;
+    if (process.env.DUMP && t === Number(process.env.DUMP)) {
+      const fs = await import('node:fs');
+      fs.writeFileSync(process.env.DUMPFILE || 'save-dump.json', JSON.stringify({ v: 5, G: JSON.parse(JSON.stringify(G)), savedAt: Date.now(), stallEarned: 0 }));
+      console.log('  dumped save at ' + tfmt(t));
     }
+    if (G.subs >= thr) break;
   }
+  const G = gs.G;
+  const clout = P.calcCloutEarned();
+  console.log(`\n=== RUN ${run} ${IDLE ? '(idle)' : '(active)'} — ${G.subs >= thr ? 'VIRAL' : 'timeout'} at ${tfmt(t)}  (target ${fmt(thr)} subs)`);
+  console.log('  marks: ' + Object.entries(marks).map(([k, v]) => `${k}@${tfmt(v)}`).join('  '));
+  console.log(`  L${G.level}  money ${fmtMoney(G.money)} (run ${fmtMoney(G.runMoney)})  views ${fmt(G.views)}  videos ${G.videosPublished} (hits ${G.hitVideos}, trend ${G.trendVideos})  deals ${G.dealsDone}`);
+  console.log(`  upgrades ${G.ownedUpgrades.length}/${D.UPGRADES_DEF.length}  staff ${G.managers.length}  milestones ${G.doneMilestones.length}/${D.MILESTONES_DEF.length}  skills ${S.skillPointsSpent()}  slots ${G.cookSlots}`);
+  console.log(`  library: ${fmt(G.libRate.views)} views/s, ${fmt(G.libRate.subs)} subs/s, ${fmtMoney(G.libRate.money)}/s   income ${fmtMoney(G.incomeRate)}/s   subsRate ${fmt(G.subsRate)}/s`);
+  console.log(`  clout earned: ${clout}`);
+  if (process.env.BREAK) {
+    const rows = D.ACTIONS.filter((a) => A.isActionUnlocked(a) && (A.isLooping(a.id) || a.cat !== 'cook')).map((a) => { const p = A.previewReward(a) || {}; const d = A.getActionDuration(a) / 1000; return [a.id, (p.money || 0) / d, (p.subs || 0) / d, A.getActionLevel(a.id)]; });
+    rows.sort((x, y) => y[1] - x[1]);
+    console.log('  $/s: ' + rows.slice(0, 6).map((r) => `${r[0]}(L${r[3]}) ${fmtMoney(r[1])}`).join(', '));
+    rows.sort((x, y) => y[2] - x[2]);
+    console.log('  subs/s: ' + rows.slice(0, 6).map((r) => `${r[0]} ${fmt(r[2])}`).join(', '));
+  }
+  if (run === RUNS) break;
+  // Prestige: spend CP greedily on cheapest tiers.
+  P.showPrestigeConfirm();
+  for (;;) {
+    const opts = D.PRESTIGE_UPGRADES.map((pu) => ({ pu, n: P.getPrestigeTier(pu.id) + 1 }))
+      .filter(({ pu, n }) => n < pu.tiers.length && pu.tiers[n].cost <= gs.G.cloutPoints)
+      .sort((a, b) => a.pu.tiers[a.n].cost - b.pu.tiers[b.n].cost);
+    if (!opts.length) break;
+    P.buyPrestigeUpgrade(opts[0].pu.id);
+  }
+  P.confirmPrestige(null, A.reapplyUpgrades);
+  console.log(`  → prestige ${gs.G.prestiges}: fame ×${P.fameMultiplier().toFixed(2)}, CP left ${gs.G.cloutPoints}, tiers ${JSON.stringify(gs.G.prestigeUpgrades)}`);
 }
-
-let firstDollarTime = null;
-let stallOpenTime = null;
-let level9Time = null;
-
-const DT = 0.1; // 100ms tick for finer resolution
-
-for (let secs = 0; secs < 60 * 60 * 10; secs += DT) {
-  G.tick = secs;
-
-  // Per-second-ish economy actions
-  if (Math.floor(secs * 10) % 10 === 0) {
-    tryBuyUpgrades();
-    tryHireManagers();
-    tryAutoCook();
-    tryBuyLevels();
-    startUnlockedActions();
-  }
-
-  // Advance each running action's progress
-  for (const a of ACTIONS) {
-    const t = G.actionTimers[a.id];
-    if (!t || !t.running || !isActionUnlocked(a)) continue;
-    const dur = getActionDuration(a);
-    t.progress += DT / dur;
-    if (t.progress >= 1) {
-      collectReward(a);
-      t.progress = 0;
-    }
-  }
-
-  // Hype passive subs/views, like the main tick
-  G.hype = Math.max(0, G.hype - 0.015 * DT * 2);
-  if (G.hype > 25 && G.totalEdits > 0) {
-    G.subs += (G.hype / 100) * G.mx.sub * 0.1 * DT * 2;
-    G.views += G.subs * 0.00005 * G.mx.view * DT * 2;
-  }
-
-  // Stall: instantly sell every meal once unlocked. Customer spawn cadence isn't the bottleneck —
-  // assume player serves everything instantly. Each meal sale = getMealPrice().
-  if (stallUnlocked() && !stallOpenTime) stallOpenTime = secs;
-  if (stallUnlocked() && G.mealQueue.length > 0) {
-    // Sell one meal per simulated 3 seconds (rough avg customer pace)
-    if (Math.floor(secs / 3) !== Math.floor((secs - DT) / 3)) {
-      const earned = getMealPrice();
-      G.money += earned;
-      stallTotalEarned += earned;
-      G.totalMealsServed++;
-      G.hype = Math.min(100, G.hype + 0.5);
-      G.mealQueue.shift();
-      G.mealStock = G.mealQueue.length;
-    }
-  }
-
-  if (firstDollarTime === null && G.money >= 1) firstDollarTime = secs;
-  if (level9Time === null && G.level >= 9) level9Time = secs;
-
-  if (G.subs >= 5000000) {
-    const fmt = (s) => {
-      const m = Math.floor(s / 60);
-      const sec = Math.floor(s % 60);
-      const h = Math.floor(m / 60);
-      return h ? `${h}h ${m % 60}m ${sec}s` : `${m}m ${sec}s`;
-    };
-    console.log('--- WENT VIRAL ---');
-    console.log('Time to viral:       ', fmt(secs));
-    console.log('First $1:            ', fmt(firstDollarTime || 0));
-    console.log('Stall unlocked at:   ', fmt(stallOpenTime || 0));
-    console.log('Chef Level 9 at:     ', fmt(level9Time || 0));
-    console.log('Final Chef Level:    ', G.level);
-    console.log('Final money:         ', '$' + Math.floor(G.money).toLocaleString());
-    console.log('Final views:         ', Math.floor(G.views).toLocaleString());
-    console.log('Meals served:        ', G.totalMealsServed);
-    console.log('Stall earned:        ', '$' + Math.floor(stallTotalEarned).toLocaleString());
-    console.log('Upgrades owned:      ', G.ownedUpgrades.length + '/' + UPGRADES_DEF.length);
-    console.log('Managers hired:      ', G.managers.length);
-    console.log('Action levels:');
-    for (const a of ACTIONS) {
-      const lvl = getActionLevel(a.id);
-      if (lvl > 1) console.log('  ' + a.name.padEnd(26) + 'Lv ' + lvl + '  (×' + actionLevelMultiplier(lvl) + ')');
-    }
-    process.exit(0);
-  }
-}
-
-console.log('Did not reach viral in 10 hours. Subs:', Math.floor(G.subs));
+process.exit(0);

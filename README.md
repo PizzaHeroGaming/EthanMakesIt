@@ -1,6 +1,10 @@
 # Ethan Makes It
 
-A FoodTube idle RPG. Ethan starts with an empty wallet, a bag of eggs, and zero subscribers — help him cook, film, edit, and climb his way to 5 million subscribers and Going Viral. Idle progression with manager automation, per-action levels, a live YouTube-style chat feed, a food-stall side hustle, milestones, and a Clout-Points prestige loop.
+A FoodTube idle RPG. Ethan starts with an empty wallet, a bag of eggs, and zero subscribers — help him cook, film, edit and publish his way to 5 million subscribers and Going Viral.
+
+**v1.0 — The Channel Update:** every video you publish joins a library that keeps earning views, subscribers and ad money over time. Trending dishes, brand-deal contracts, videos that blow up, a chef skill tree, 11 recipes, multiple auto-cook slots, staff training, and a reworked prestige loop with uncapped Clout and a permanent Fame bonus.
+
+### ▶ [Play in your browser](https://pizzaherogaming.com/EthanMakesIt/)
 
 Built with **Svelte 5 + Vite**, deployed to GitHub Pages.
 
@@ -15,26 +19,30 @@ npm run lint
 npm run format
 ```
 
-A simulation script (`sim.js`) is also included for tuning the progression curve:
+`sim.js` is a balance simulator that runs the **real** game logic headless with a scripted player:
 
 ```bash
-node sim.js        # estimates time-to-first-viral with active-play assumptions
+node sim.js            # one run, active player — prints time to Go Viral + milestones
+node sim.js 5          # five runs, prestiging (greedy prestige-shop buys) between them
+node sim.js 3 idle     # lazier player: re-clicks every 20s, no deals or stall
+TL=60 node sim.js      # print a timeline every 60 sim-seconds
+BREAK=1 node sim.js    # end-of-run $/s and subs/s per action
 ```
 
 ## How to play
 
-1. **Click Cook Eggs** to start cooking. It loops automatically.
-2. As you cook, **new actions unlock** — Buy Groceries, Film a Clip, Edit Video. Eventually Sponsorship, Merch, Viral Video.
-3. Each action has its own **level** — spend money to buy levels, multiplying that action's output. Use the `×1 / ×10 / ×100 / Max` selector at the top of the Actions tab. Milestone breakpoints at levels 25 / 100 / 400 / 1600 / 6400 give an extra ×1.5 bonus.
-4. **Hire Staff** in the Staff tab to put Content & Business actions on autopilot forever.
-5. **Auto-Cook Station** (Upgrades) lets you set one recipe to auto-loop.
-6. **Food Stall** (Stall tab) opens after 10 cooks — sell meals to customers before they spoil for extra money.
-7. **Live Chat** in the sidebar — your fake YouTube audience reacts to whatever you're doing. @sendfood is Ethan himself talking back.
-8. **Go Viral** at 5,000,000 subscribers to prestige. Earn Clout Points, spend them on permanent cross-run bonuses (Speed, Sub Gain, Stall Price, Manager Discount, etc.).
-9. **☰ menu** for stats, save, sound toggle, theme toggle, reset, and the About panel with PHG links + changelog.
-10. **☀ / ☾** in the header toggles light/dark mode. Defaults to dark; preference is persisted.
+1. **Cook** a recipe. It becomes the dish "on camera" and stocks the food stall.
+2. **Film a Clip** captures that dish as footage. **Edit & Publish** turns footage into a video.
+3. Videos join your **Channel** and keep earning views → subscribers → ad money, fading to a long-tail **back catalog** that pays forever.
+4. Video quality = dish × quality upgrades × **thumbnail charges** × **trend** bonus × hype × luck. Sometimes a video **blows up** (×4).
+5. A dish is always **trending** (rotates every 3 min). Cook it so your next clips feature it.
+6. **Brand deals** (Channel tab): sign one contract at a time and hit the target before the timer for a payout scaled to your income.
+7. **Level up** each action with money (×1 / ×10 / ×100 / Max). Every **Chef Level** unlocks recipes and grants a **skill point** (Skills tab, free respec).
+8. **Staff** automate content and business actions; **train** them for speed. **Auto-Cook slots** automate recipes (up to 4+).
+9. **Go Viral** at 5M subs (target ×1.25 per prestige). Clout is uncapped: pushing past the target pays more. Every Clout Point ever earned adds +4% subs/views/money forever (**Fame**).
+10. Offline progress runs the real simulation (8h cap, more with Night Owl). Export/import your save from the ☰ menu.
 
-Save autosaves every 15 s to `localStorage` (key: `ethanV4`).
+Autosaves every 15 s to `localStorage` (key `ethanV4`, save version 5; older saves migrate automatically).
 
 ## Architecture
 
@@ -48,11 +56,15 @@ src/
                                  Holds G (game state), timers, chat queue, notifications, etc.
     data.js                      Static defs: ACTIONS, UPGRADES_DEF, MILESTONES_DEF, PRESTIGE_UPGRADES,
                                  TITLES, MANAGER_META + the level-scaling helpers.
-    actions.js                   Action timer engine, unlock + milestone checks, upgrade/manager/level
-                                 purchase, reward scaling, reward preview sandbox.
+    engine.js                    The one clock: advance(dt) moves timers, hype, library, trends, deals.
+                                 Used by the live loop, offline catch-up and sim.js.
+    actions.js                   Cycle rewards + production-chain hooks, unlock/milestone checks,
+                                 purchases (levels, upgrades, staff, training), bonus aggregation.
+    channel.js                   Video library (publish, decay, back catalog), trends, brand deals.
+    skills.js                    Chef skill tree points/ranks.
     stall.js                     Food-stall: customers, freshness, spoilage.
     prestige.js                  Clout-Point math, prestige multipliers, modal flow, run reset.
-    save.js                      saveGame / loadGame / applyOfflineProgress / doReset.
+    save.js                      save/load/migrate, export/import, offline progress via engine.catchUp.
     audio.js                     Web-Audio oscillator/noise SFX with per-effect throttling.
     chat.js                      Fake live-chat: viewer pool with @sendfood as the creator,
                                  per-action comment categories, mayo running gag, no-repeat window.
@@ -76,19 +88,23 @@ src/
 
 ### Balance / scaling at a glance
 
+All knobs live in `BAL` at the top of `lib/data.js`.
+
 | Lever | Value |
 |---|---|
-| Starting money | $0 |
-| Starting XP needed | 220, growing ×1.7 per Chef Level |
-| Action level cost growth | ×1.12 per level |
-| Action level multiplier | √level × milestone bonuses |
-| Action milestone breakpoints | 25 / 100 / 400 / 1600 / 6400 (each ×1.5) |
-| Viral threshold | 5,000,000 subs, growing ×1.25 per prestige |
-| Hype decay | 0.015/tick (modified by `pu_hype_decay`) |
-| Save autosave interval | 15 s |
-| Offline progress cap | 8 hours |
+| XP needed | 220, ×2.0 per Chef Level |
+| Upgrade / staff price curve | cost × (cost / $1K)^0.9 above $1K |
+| Bonus stacking | upgrades, milestones and skills **add** within a stat; prestige + Fame multiply |
+| Video views/sec | quality × 1.2, halving every 150 s down to a 3% floor (back catalog) |
+| Sub conversion / RPM | 0.15% of views / $4 per 1K views (before multipliers) |
+| Trend bonus | ×3 (+ upgrades/skills/prestige), rotates every 180 s |
+| Action level multiplier | √level × 1.5 at 25 / 100 / 400 / 1600 / 6400 |
+| Viral threshold | 5,000,000 subs × 1.25 per prestige |
+| Clout | 12 × √(subs / threshold) + milestones/deals, ≥ 5, × Clout Chaser |
+| Fame | +4% subs, views, money per all-time Clout Point |
+| Offline cap | 8 h (12 / 16 / 24 / 48 h with Night Owl) |
 
-An active-play simulation puts the first prestige at roughly **12 minutes**; the curve scales out to dozens of hours for full prestige tree completion.
+`node sim.js` (near-perfect active player) reaches the first Go Viral in **~25 minutes**; the idle profile takes **~37 minutes**. Real players land in between or longer. Later runs speed up (≈17 → 12 → 10 min) as the 22-upgrade prestige tree and Fame grow, while the viral target keeps rising.
 
 ### Deployment (GitHub Pages)
 
@@ -108,5 +124,5 @@ Fonts: [Bebas Neue](https://fonts.google.com/specimen/Bebas+Neue), [DM Mono](htt
 
 © 2026 Pizza Hero Gaming. All rights reserved.
 
-- More PHG games: [pizzaherogaming.github.io/PizzaHeroGaming/](https://pizzaherogaming.github.io/PizzaHeroGaming/)
+- More PHG games: [pizzaherogaming.com](https://pizzaherogaming.com)
 - Discord: [discord.gg/WPsNeR7wyJ](https://discord.gg/WPsNeR7wyJ)

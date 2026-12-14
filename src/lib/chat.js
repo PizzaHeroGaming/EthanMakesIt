@@ -362,6 +362,39 @@ export const COMMENTS = {
     'have you considered. mayo.',
   ],
   // @sendfood is Ethan — the creator chatting back to his own audience.
+  hit: [
+    'THIS IS BLOWING UP', 'the algorithm CHOSE you', 'im here before 1M views',
+    'who else got this recommended at 3am', 'certified banger', 'ethan we did it',
+    'this is on my fyp 4 times now', 'trending tab baby', 'clip farmers incoming',
+    'sendfood is about to be famous famous',
+  ],
+  trend: [
+    'everyone is making this right now', 'ok but your version is better', 'jumping on the trend i see',
+    'third video of this today and yours is the best', 'trend chaser arc', 'the timing on this',
+    'saw this on 5 channels, this one hits different',
+  ],
+  livestream: [
+    'LIVE LETS GO', 'first time catching the stream live', 'superchat incoming', 'mods asleep post mayo',
+    'hi from australia', 'do a face reveal of the stove', 'stream schedule when', 'turn the mic up',
+    'chat is cooking tonight', 'ethan read my superchat pls',
+  ],
+  cookbook: [
+    'preordered', 'signed copy when', 'putting this next to julia child', 'the cookbook smells like eggs somehow',
+    'is the mayo chapter in there', 'got it for my mom', 'audiobook narrated by ethan pls',
+  ],
+  tv_show: [
+    'saw you on TV!!!', 'my grandma called me about you', 'network ethan is so polished', 'ad break hostage situation',
+    'remember when this was a phone video', 'prime time chef', 'the budget went UP',
+  ],
+  restaurant: [
+    'got a reservation for next march', 'the line is around the block', 'is the eggs dish on the menu',
+    'michelin star speedrun', 'ethan where is the kids menu', 'waitlisted again',
+  ],
+  cook_curry: ['the spice level is visible', 'my eyes are watering through the screen', 'smells like home', 'curry arc', 'how many chilis is that'],
+  cook_lobster: ['the lobster had a name??', 'fancy ethan unlocked', 'butter count: yes', 'rest in peace larry', 'boujee era'],
+  cook_souffle: ['DONT SNEEZE', 'holding my breath', 'it rose!!!', 'the tension in this kitchen', 'soufflé or souffle i will never know'],
+  cook_tasting: ['tweezers out', 'portion size: atom', 'course 7 of 12 lets go', 'fine dining ethan is terrifying', 'how is this the same guy who burned eggs'],
+  cook_golden: ['is that REAL gold', 'eating money basically', 'thumbnail of the year', 'the burger is worth more than my car', 'golden spatula energy'],
   sendfood: [
     'yall ready for this one',
     'thanks for hanging out',

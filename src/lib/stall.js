@@ -1,7 +1,8 @@
 // Food stall logic.
 
 import { gs, pushNotification, pushFloat, setStallSpawnTimer } from './state.svelte.js';
-import { CUSTOMER_POOL, ORDER_LINES } from './data.js';
+import { CUSTOMER_POOL, ORDER_LINES, DISH } from './data.js';
+import { dealEvent } from './channel.js';
 import { SFX } from './audio.js';
 import { getPrestigeTier } from './prestige.js';
 import { fmtMoney } from './helpers.js';
@@ -20,11 +21,10 @@ export function getMealFreshness() {
 
 export function getMealPrice() {
   const G = gs.G;
-  const base = 2 + G.level * 1.8;
+  const dish = (G.lastDish && DISH[G.lastDish]) ? DISH[G.lastDish].dish : 1;
+  const base = 2 + G.level * 1.8 + dish * 2;
   const hypeBonus = 1 + (G.hype / 100) * 0.6;
-  const priceTier = getPrestigeTier('pu_stall_price');
-  const priceBonus = priceTier >= 0 ? Math.pow(1.2, priceTier + 1) : 1;
-  return base * hypeBonus * G.mx.money * priceBonus;
+  return base * hypeBonus * G.mx.money * G.mx.stall;
 }
 
 function getCustomerPatience() {
@@ -71,6 +71,7 @@ export function serveCustomer(id, evt) {
   gs.G.mealQueue.shift();
   gs.G.mealStock = gs.G.mealQueue.length;
   gs.G.totalMealsServed++;
+  dealEvent('serve');
   const earned = c.value;
   gs.G.money += earned;
   gs.stallTotalEarned += earned;

@@ -37,15 +37,15 @@
         </div>
       {:else if gs.tutStep === 2}
         <div class="tut-step active">
-          <p>New actions and upgrades <strong style="color:var(--gold-deep)">unlock as you progress</strong> — level up your cooking skill, earn money, and grow your subscriber count.</p>
-          <p>Watch for glowing unlock notifications when new content becomes available!</p>
-          <div class="tut-tip">🔓 Start with "Cook Eggs" and work your way up to Wagyu Ramen and brand deals.</div>
+          <p><strong style="color:var(--gold-deep)">Cook → Film → Edit &amp; Publish.</strong> Filming captures whatever you cooked last; editing turns that footage into a video.</p>
+          <p>Videos keep earning views, subscribers and ad money long after you post them. Better dishes, thumbnails and <strong>trending</strong> recipes make better videos.</p>
+          <div class="tut-tip">📺 Your channel is your idle engine. Every video you publish adds to it.</div>
         </div>
       {:else}
         <div class="tut-step active">
           <p>Hit <strong style="color:var(--red)">5,000,000 subscribers</strong> and you can <strong style="color:var(--red)">Go Viral</strong> — a prestige that resets progress but grants permanent multipliers.</p>
           <p>Each prestige makes everything faster and more rewarding. True FoodTubers go viral more than once.</p>
-          <div class="tut-tip">📈 Your first goal: cook something, film it, and get your first subscriber.</div>
+          <div class="tut-tip">📈 First goal: cook eggs, film a clip, and publish your first video.</div>
         </div>
       {/if}
 

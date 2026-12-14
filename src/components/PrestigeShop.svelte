@@ -1,15 +1,15 @@
 <script>
   import { gs } from '../lib/state.svelte.js';
   import { PRESTIGE_UPGRADES } from '../lib/data.js';
-  import { getPrestigeTier, calcCloutEarned, buyPrestigeUpgrade } from '../lib/prestige.js';
+  import { getPrestigeTier, calcCloutEarned, buyPrestigeUpgrade, fameMultiplier, getViralThreshold } from '../lib/prestige.js';
+  import { fmt } from '../lib/helpers.js';
   import { reapplyUpgrades } from '../lib/actions.js';
 
   const clout = $derived(gs.G.cloutPoints || 0);
   const totalClout = $derived(gs.G.totalCloutEarned || 0);
   const preview = $derived(calcCloutEarned());
   const empty = $derived(gs.G.prestiges === 0 && clout === 0);
-  const subsSqrt = $derived(Math.floor(Math.sqrt(gs.G.subs / 300)));
-  const prestigeBonus = $derived(Math.floor(gs.G.prestiges * 1.5));
+
 </script>
 
 <div class="prestige-header">
@@ -28,13 +28,13 @@
   <div class="prestige-empty">
     <div class="big">🌟</div>
     <strong style="color:var(--gold-deep)">Prestige upgrades unlock after your first Go Viral.</strong><br>
-    Reach 5,000,000 subscribers and go viral to earn<br>
+    Reach {fmt(getViralThreshold())} subscribers and go viral to earn<br>
     <span style="color:var(--gold-deep)">Clout Points</span> — use them here for permanent bonuses that carry over into every future run.<br><br>
     <span style="color:var(--muted)">First viral will earn approximately <strong style="color:var(--gold-deep)">{preview} CP</strong>.</span>
   </div>
 {:else}
   <div class="clout-preview">
-    Next viral: ~{preview} CP &nbsp;·&nbsp; from subs: {subsSqrt} &nbsp;·&nbsp; prestige bonus: {prestigeBonus} &nbsp;·&nbsp; all-time: {totalClout} CP
+    Next viral: ~{preview} CP (target {fmt(getViralThreshold())} subs — going past it pays more) &nbsp;·&nbsp; all-time: {totalClout} CP &nbsp;·&nbsp; <b>Fame ×{fameMultiplier().toFixed(2)}</b> (+4% subs, views &amp; money per CP ever earned)
   </div>
   <div class="prestige-grid">
     {#each PRESTIGE_UPGRADES as pu (pu.id)}

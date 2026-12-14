@@ -1,5 +1,14 @@
+/* global $state */
 // Reactive game state using Svelte 5 runes.
 // Components that read gs.G.money etc. re-render automatically on change.
+
+export function MX_DEFAULT() {
+  return {
+    xp: 1, sub: 1, view: 1, speed: 1, money: 1,
+    quality: 1, rpm: 1, catalog: 1, trend: 0, thumb: 0, hit: 1, deal: 1, stall: 1,
+    cook: 1, film: 1, edit: 1, biz: 1, costDisc: 1,
+  };
+}
 
 export function DEFAULT_G() {
   return {
@@ -18,7 +27,7 @@ export function DEFAULT_G() {
     mealStock: 0,
     mealsSpoiled: 0,
     tick: 0,
-    mx: { xp: 1, sub: 1, view: 1, speed: 1, money: 1 },
+    mx: MX_DEFAULT(),
     mealQueue: [],
     ownedUpgrades: [],
     doneMilestones: [],
@@ -26,10 +35,45 @@ export function DEFAULT_G() {
     prestigeUpgrades: {},
     cloutPoints: 0,
     totalCloutEarned: 0,
-    activeCookId: null,
+    activeCooks: [], // recipe ids on auto-loop (max = cookSlots)
     stallWasUnlocked: false,
     actionTimers: {},
-    actionLevels: {}, // map of action id -> level (default 1)
+    actionLevels: {}, // action id -> level (default 1)
+    // Derived each reapply (not meaningful in saves, but harmless):
+    cookSlots: 0,
+    footageCap: 5,
+    thumbCap: 3,
+    extraMeals: 0,
+    // Production chain
+    lastDish: null, // recipe id of the most recently cooked dish
+    footage: [], // recipe ids waiting to be edited
+    thumbCharges: 0,
+    // Video library
+    videos: [], // {id, title, dish, q, t (age secs), views, hit, trend}
+    catalogQ: 0, // summed quality of videos merged into the back catalog
+    libRate: { views: 0, subs: 0, money: 0 },
+    subsRate: 0,
+    viewsRate: 0,
+    videoSeq: 0,
+    videosPublished: 0,
+    hitVideos: 0,
+    trendVideos: 0,
+    bestVideo: null, // {title, views}
+    // Trends & deals
+    trend: null, // {dish, left}
+    deals: [], // offered deals
+    activeDeal: null,
+    dealRefresh: 0, // secs until offers refresh
+    dealsDone: 0,
+    // Skills
+    skills: {}, // skill id -> rank
+    // Staff training: action id -> level
+    training: {},
+    // Run stats
+    runMoney: 0,
+    runTime: 0,
+    incomeRate: 0, // EMA $/s (engine-tracked)
+    lifetime: { subs: 0, videos: 0, money: 0, time: 0 },
   };
 }
 
@@ -37,6 +81,12 @@ export const gs = $state({
   G: DEFAULT_G(),
 
   // Non-persistent UI state
+  silent: false,
+  offlineReport: null,
+  loadedVersion: 5,
+  spentAcc: 0,
+  windfallAcc: 0,
+  _pmodTotalSnapshot: 0, // true during offline catch-up: suppress floats/chat/sfx
   currentTab: 'actions',
   ethanBob: 0,
   ethanBobDir: 1,
@@ -101,6 +151,7 @@ let nextNotifId = 1;
 let nextFloatId = 1;
 
 export function pushNotification(msg, cls = '') {
+  if (gs.silent) return;
   const id = nextNotifId++;
   gs.notifications.push({ id, msg, cls });
   setTimeout(() => {
@@ -110,6 +161,7 @@ export function pushNotification(msg, cls = '') {
 }
 
 export function pushFloat(text, x, y, cls = 'green') {
+  if (gs.silent) return;
   const id = nextFloatId++;
   gs.floats.push({ id, x, y, text, cls });
   setTimeout(() => {
@@ -119,11 +171,13 @@ export function pushFloat(text, x, y, cls = 'green') {
 }
 
 export function pulseStat(key) {
+  if (gs.silent) return;
   gs.pulses[key] = Date.now();
 }
 
 let nextAchId = 1;
 export function pushAchievement(name, reward) {
+  if (gs.silent) return;
   const id = nextAchId++;
   gs.achievements.push({ id, name, reward });
   setTimeout(() => {
@@ -136,6 +190,7 @@ const MAX_CHAT = 40;
 const CHAT_MIN_GAP_MS = 1400; // throttle: at most ~1 message per 1.4s
 let lastChatAt = 0;
 export function pushChatMessage(msg, opts) {
+  if (gs.silent) return;
   const now = Date.now();
   // `force: true` bypasses throttle (used for milestone celebrations).
   if (!(opts && opts.force) && now - lastChatAt < CHAT_MIN_GAP_MS) return;

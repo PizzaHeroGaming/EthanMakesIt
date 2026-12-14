@@ -1389,3 +1389,110 @@ button:disabled { cursor: not-allowed; }
   #header-stats { gap: 12px; }
   .hstat-val { font-size: 20px; }
 }
+
+/* ══════════════════════════════════════════════════════════
+   v1.0 — CHANNEL UPDATE
+   ══════════════════════════════════════════════════════════ */
+button.link { background: none; border: none; color: var(--ink2); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; font-size: 11px; padding: 0 3px; font-family: inherit; }
+button.link:hover { color: var(--red); }
+.tab-notify.blue { background: var(--blue); }
+.tab-notify.purple { background: var(--purple); }
+
+/* production chain strip */
+.chain-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 12px; padding: 8px 10px; background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); font-size: 11px; color: var(--ink2); }
+.chain-step { padding: 3px 8px; border-radius: 8px; background: var(--bg3); border: 1px solid var(--border); white-space: nowrap; font-family: inherit; font-size: 11px; color: var(--ink2); }
+.chain-step b { color: var(--ink); }
+.chain-step.warn { border-color: var(--red); color: var(--red); }
+.chain-step.trend { border-color: var(--gold); background: var(--affordable-bg); }
+.chain-step.link { cursor: pointer; text-decoration: none; }
+.chain-step.link:hover { border-color: var(--blue); }
+.chain-arrow { color: var(--muted); }
+.chain-note { font-size: 10px; color: var(--muted); margin-top: 3px; }
+.trend-tag, .train-tag { font-size: 9px; font-weight: 800; letter-spacing: 1px; padding: 1px 5px; border-radius: 6px; vertical-align: middle; }
+.trend-tag { background: var(--gold); color: #1d2433; }
+.train-tag { background: var(--bg3); color: var(--purple); border: 1px solid var(--border); }
+.action-card.trending { box-shadow: 0 0 0 2px var(--gold), var(--shadow); }
+
+/* channel tab */
+.channel { display: flex; flex-direction: column; gap: 12px; }
+.channel-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.cstat { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 10px; text-align: center; box-shadow: var(--shadow); }
+.cstat-v { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 1px; color: var(--ink); line-height: 1; }
+.cstat-v.green { color: var(--money-deep); } .cstat-v.blue { color: var(--blue); } .cstat-v.gold { color: var(--gold-deep); }
+.cstat-k { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; margin-top: 4px; }
+.channel-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.channel-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 14px; padding: 14px; box-shadow: var(--shadow); }
+.cc-title { font-size: 11px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: baseline; }
+.cc-count { font-size: 10px; color: var(--muted); font-weight: 600; letter-spacing: 1px; }
+.cc-sub { font-size: 12px; color: var(--ink2); line-height: 1.5; }
+.cc-hint { font-size: 10px; color: var(--muted); margin-top: 6px; font-style: italic; }
+.cc-best { font-size: 11px; color: var(--gold-deep); margin-top: 8px; }
+.trend-card { border-color: var(--gold); background: linear-gradient(135deg, var(--affordable-bg), var(--bg2)); }
+.trend-dish { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 1px; color: var(--ink); margin-bottom: 4px; }
+.deal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.deal { background: var(--bg3); border: 1px solid var(--border); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.deal.active-deal { border-color: var(--blue); }
+.deal-top { display: flex; justify-content: space-between; font-size: 10px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.deal-brand { font-weight: 800; color: var(--blue); }
+.deal-time.urgent { color: var(--red); font-weight: 800; }
+.deal-ask { font-size: 12px; font-weight: 700; color: var(--ink); flex: 1; }
+.deal-foot { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: var(--ink2); }
+.deal-pay { color: var(--money-deep); font-weight: 800; }
+.deal-btn { background: var(--blue); color: #fff; border: none; border-radius: 8px; padding: 5px 12px; font-weight: 800; font-size: 11px; letter-spacing: 1px; cursor: pointer; }
+.deal-btn:hover { filter: brightness(1.1); }
+.video-list { display: flex; flex-direction: column; gap: 4px; max-height: 460px; overflow-y: auto; margin-top: 4px; }
+.video-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; background: var(--bg3); border: 1px solid transparent; }
+.video-row.hit { border-color: var(--purple); }
+.video-thumb { font-size: 22px; width: 42px; height: 30px; display: flex; align-items: center; justify-content: center; background: var(--panel); border-radius: 6px; flex-shrink: 0; }
+.video-info { flex: 1; min-width: 0; }
+.video-title { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.video-meta { font-size: 10px; color: var(--muted); }
+.vtag { font-size: 9px; font-weight: 800; padding: 0 4px; border-radius: 4px; margin-left: 4px; background: var(--bg2); color: var(--ink2); }
+.vtag.hit { background: var(--purple); color: #fff; } .vtag.trend { background: var(--gold); color: #1d2433; }
+.video-rate { font-family: 'Bebas Neue', sans-serif; font-size: 18px; color: var(--money-deep); white-space: nowrap; }
+.video-rate span { font-size: 11px; color: var(--muted); }
+@media (max-width: 900px) { .channel-row { grid-template-columns: 1fr; } .deal-grid { grid-template-columns: 1fr; } .channel-stats { grid-template-columns: repeat(2, 1fr); } }
+
+/* skills tab */
+.skills-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 12px; gap: 12px; flex-wrap: wrap; }
+.skills-head h3 { font-family: 'Bebas Neue', sans-serif; font-size: 26px; letter-spacing: 1px; color: var(--ink); }
+.skills-sub { font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.skills-points { text-align: right; display: flex; align-items: baseline; gap: 8px; }
+.sp-val { font-family: 'Bebas Neue', sans-serif; font-size: 32px; color: var(--purple); line-height: 1; }
+.sp-label { font-size: 11px; color: var(--ink2); }
+.respec-confirm { font-size: 11px; color: var(--red); }
+.skill-columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.skill-col { display: flex; flex-direction: column; gap: 8px; }
+.skill-col-title { font-size: 12px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--ink); display: flex; justify-content: space-between; padding: 0 4px; }
+.skill-col-title span { color: var(--muted); font-weight: 600; }
+.skill-node { display: flex; align-items: center; gap: 10px; text-align: left; background: var(--bg2); border: 2px solid var(--border); border-radius: 12px; padding: 10px; box-shadow: var(--shadow); font-family: inherit; color: inherit; transition: all .15s; }
+.skill-node.learnable { border-color: var(--purple); cursor: pointer; }
+.skill-node.learnable:hover { transform: translateY(-1px); }
+.skill-node.maxed { border-color: var(--money); background: var(--owned-bg); }
+.skill-node.gated { opacity: .5; }
+.skill-node:disabled { cursor: default; }
+.skill-icon { font-size: 24px; width: 32px; text-align: center; flex-shrink: 0; }
+.skill-info { flex: 1; min-width: 0; }
+.skill-name { font-size: 12px; font-weight: 800; color: var(--ink); }
+.skill-desc { font-size: 10px; color: var(--ink2); margin-top: 2px; }
+.skill-req { font-size: 9px; color: var(--muted); margin-top: 3px; }
+.skill-pips { display: flex; flex-direction: column; gap: 3px; }
+.skill-pips .pip { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
+.skill-pips .pip.on { background: var(--purple); }
+@media (max-width: 900px) { .skill-columns { grid-template-columns: 1fr; } }
+
+/* upgrades / misc */
+.upgrades-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--muted); margin-bottom: 10px; padding: 0 4px; }
+.upgrades-more { text-align: center; font-size: 11px; color: var(--muted); padding: 8px; font-style: italic; }
+.save-box { width: 100%; margin-top: 8px; font-family: 'DM Mono', monospace; font-size: 10px; background: var(--bg3); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 6px; resize: vertical; }
+
+/* offline report */
+.offline-panel { background: var(--bg2); border: 2px solid var(--gold); border-radius: 16px; padding: 22px; max-width: 420px; width: 92%; text-align: center; box-shadow: var(--shadow); }
+.offline-title { font-family: 'Bebas Neue', sans-serif; font-size: 28px; letter-spacing: 1px; color: var(--ink); }
+.offline-sub { font-size: 12px; color: var(--ink2); margin: 6px 0; }
+.offline-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.offline-grid div { background: var(--bg3); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; }
+.offline-grid span { font-family: 'Bebas Neue', sans-serif; font-size: 24px; color: var(--ink); }
+.offline-grid span.gold { color: var(--gold-deep); } .offline-grid span.blue { color: var(--blue); } .offline-grid span.green { color: var(--money-deep); }
+.offline-grid small { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+.offline-note { font-size: 10px; color: var(--muted); margin-bottom: 10px; }

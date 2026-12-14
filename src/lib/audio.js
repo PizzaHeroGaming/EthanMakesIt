@@ -1,5 +1,7 @@
 // Web Audio synthesis for SFX. All effects are oscillator + noise based — no external samples.
 
+import { gs } from './state.svelte.js';
+
 let _audioCtx = null;
 let sfxMuted = false;
 
@@ -10,7 +12,7 @@ function _ctx() {
 }
 
 function _tone(freq, type = 'sine', dur = 0.15, vol = 0.25, delay = 0) {
-  if (sfxMuted) return;
+  if (sfxMuted || gs.silent) return;
   try {
     const ctx = _ctx();
     const osc = ctx.createOscillator();
@@ -26,7 +28,7 @@ function _tone(freq, type = 'sine', dur = 0.15, vol = 0.25, delay = 0) {
 }
 
 function _noise(dur = 0.08, vol = 0.08, delay = 0) {
-  if (sfxMuted) return;
+  if (sfxMuted || gs.silent) return;
   try {
     const ctx = _ctx();
     const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);

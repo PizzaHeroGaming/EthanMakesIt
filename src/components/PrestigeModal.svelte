@@ -8,8 +8,7 @@
   import { reapplyUpgrades, checkUnlocks } from '../lib/actions.js';
 
   function doConfirm() {
-    confirmPrestige(scheduleNextSpawn);
-    reapplyUpgrades();
+    confirmPrestige(scheduleNextSpawn, reapplyUpgrades);
     checkUnlocks();
   }
 </script>
@@ -23,7 +22,7 @@
           <div class="pmod-sub">SPEND YOUR CLOUT POINTS BEFORE THE NEW RUN STARTS</div>
         </div>
         <div style="text-align:right">
-          <div class="pmod-cp-earned">This run: +{gs._pmodCloutEarned} CP · Previously: {gs._pmodCloutSnapshot} CP</div>
+          <div class="pmod-cp-earned">This run: +{gs._pmodCloutEarned} CP · Previously: {gs._pmodCloutSnapshot} CP · Fame next run ×{(1 + 0.04 * ((gs._pmodTotalSnapshot || 0) + gs._pmodCloutEarned)).toFixed(2)}</div>
           <div class="pmod-cp-total">{gs.G.cloutPoints} CP</div>
           <div class="pmod-cp-label">Clout Points Available</div>
         </div>
